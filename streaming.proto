@@ -17,6 +17,8 @@ message BattleRequest {
     BattleJoinBot    connect_bot = 6;
   }
   string track_id = 7;
+  string span_id = 8;
+  string parent_span_id = 9;
 }
 
 message BattleResponse {
@@ -26,6 +28,8 @@ message BattleResponse {
     common.error.ErrorObject error = 3;
   }
   string track_id = 4;
+  string span_id = 5;
+  string parent_span_id = 6;
 }
 
 message BattleStart {
