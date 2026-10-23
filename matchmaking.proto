@@ -11,5 +11,4 @@ service Matchmaking {
 message BattleInitRequest {
   string battle_id = 1;
   string profile_id = 2;
-  string track_id = 3;
 }
