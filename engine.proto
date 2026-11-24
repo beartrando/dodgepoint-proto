@@ -9,6 +9,13 @@ import "battle.proto";
 
 service Engine {
   rpc BattleChannel (stream BattleRequest) returns (stream BattleResponse);
+  // Добавить участника в идущую битву. Вызывает orchestration по запросу matchmaking.
+  rpc Join (BattleJoinRequest) returns (battle.BattleResponse);
+}
+
+message BattleJoinRequest {
+  string battle_id = 1;
+  string profile_id = 2;
 }
 
 message BattleRequest {
@@ -32,10 +39,15 @@ message BattleResponse {
   string traceparent = 5;
 }
 
+// Управляющий пакет участника. Поступает непрерывно; действует в течение
+// срока, заданного сервером (начально 100 мс).
 message BattleMove {
-  string battle_id = 1;
-  string profile_id = 2;
-  int32  cell_idx = 3;
+  reserved 3;
+  reserved "cell_idx";
+
+  string              battle_id = 1;
+  string              profile_id = 2;
+  battle.BattleIntent intent = 4;
 }
 
 message BattleLeave {

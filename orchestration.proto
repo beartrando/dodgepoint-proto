@@ -3,9 +3,13 @@ syntax = "proto3";
 package orchestration;
 
 import "common/key_value.proto";
+import "battle.proto";
+import "engine.proto";
 
 service Orchestration {
   rpc Proxy(ProxyRequest) returns (ProxyResponse);
+  // Добавить игрока в идущую битву (matchmaking → orchestration → engine.Join).
+  rpc JoinBattle(engine.BattleJoinRequest) returns (battle.BattleResponse);
 }
 
 message ProxyRequest {

@@ -24,12 +24,6 @@ message BattleLeaveRequest {
   string profile_id = 2;
 }
 
-enum BattleCellValue {
-  CELL_EMPTY = 0;
-  CELL_X = 1;
-  CELL_O = 2;
-}
-    plane_api_39f9ca1aa014441481e323873a751ac4
 enum BattleStatus {
   UNKNOWN = 0;
   CREATED = 1;
@@ -41,16 +35,100 @@ enum BattleStatus {
   TIMEOUT = 7;
 }
 
+// Состояние участника битвы.
+enum ParticipantState {
+  PARTICIPANT_STATE_UNKNOWN = 0;
+  PARTICIPANT_ACTIVE = 1;      // в бою
+  PARTICIPANT_ELIMINATED = 2;  // выбыл, потеряв все жизни
+  PARTICIPANT_LEFT = 3;        // вышел сам
+}
+
+// Вид оружия.
+enum WeaponKind {
+  WEAPON_KIND_UNKNOWN = 0;
+  WEAPON_BASIC = 1;
+}
+
+// Вид бонуса.
+enum PickupKind {
+  PICKUP_KIND_UNKNOWN = 0;
+  PICKUP_EXTRA_LIFE = 1;  // +1 жизнь
+}
+
+// Смена цели в управляющем намерении.
+enum TargetSwitch {
+  TARGET_SWITCH_NONE = 0;
+  TARGET_SWITCH_NEXT = 1;  // следующая, более дальняя цель
+  TARGET_SWITCH_PREV = 2;  // предыдущая, более близкая цель
+}
+
+// 2D-вектор в координатах арены (начало — левый верхний угол, Y вниз).
+message Vec2 {
+  double x = 1;
+  double y = 2;
+}
+
+// Карта арены.
+message BattleMap {
+  double width = 1;
+  double height = 2;
+}
+
+// Управляющее намерение участника. Передаёт намерение, а не результат:
+// результат рассчитывает engine. Срок действия задаётся сервером.
+message BattleIntent {
+  Vec2         move = 1;           // направление движения, длина <= 1
+  Vec2         aim = 2;            // x: боковое смещение выстрела [-1..1], y: ускорение снаряда [-1..1]
+  TargetSwitch switch_target = 3;
+  bool         fire = 4;           // дополнительный выстрел
+}
+
+message BattleParticipant {
+  string                    profile_id = 1;
+  ParticipantState          state = 2;
+  bool                      connected = 3;
+  Vec2                      position = 4;
+  Vec2                      velocity = 5;            // ед/с
+  double                    radius = 6;              // хитбокс
+  int32                     lives = 7;
+  google.protobuf.Timestamp invulnerable_until = 8;  // пусто — уязвим
+  WeaponKind                weapon = 9;
+  string                    target_id = 10;          // пусто — цели нет
+  Vec2                      aim = 11;
+}
+
+message BattleProjectile {
+  string     id = 1;
+  string     owner_id = 2;
+  WeaponKind weapon = 3;
+  Vec2       position = 4;
+  Vec2       velocity = 5;  // вектор движения, ед/с
+  double     radius = 6;    // хитбокс
+}
+
+message BattlePickup {
+  string     id = 1;
+  PickupKind kind = 2;
+  Vec2       position = 3;
+  double     radius = 4;    // хитбокс
+}
+
+// Полное состояние битвы и арены.
 message BattleObject {
-  reserved 2;
-  string                    id = 1;
-  repeated BattleCellValue  board = 3;
-  repeated string           player_ids = 4;
-  BattleStatus              status = 5;
-  string                    winner_id = 6;
-  google.protobuf.Timestamp last_move_at = 7;
-  google.protobuf.Timestamp created_at = 8;
-  google.protobuf.Timestamp updated_at = 9;
+  reserved 2, 3, 7;
+  reserved "board", "last_move_at";
+
+  string                     id = 1;
+  repeated string            player_ids = 4;    // состав участников, определяет matchmaking
+  BattleStatus               status = 5;
+  string                     winner_id = 6;
+  google.protobuf.Timestamp  created_at = 8;
+  google.protobuf.Timestamp  updated_at = 9;
+  google.protobuf.Timestamp  finished_at = 10;
+  BattleMap                  map = 11;
+  repeated BattleParticipant participants = 12;
+  repeated BattleProjectile  projectiles = 13;
+  repeated BattlePickup      pickups = 14;
 }
 
 message BattleResponse {
