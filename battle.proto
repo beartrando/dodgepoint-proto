@@ -129,6 +129,10 @@ message BattleObject {
   repeated BattleParticipant participants = 12;
   repeated BattleProjectile  projectiles = 13;
   repeated BattlePickup      pickups = 14;
+  // Номер шага симуляции engine, на котором снят снимок (растёт на 1 за шаг).
+  // По разрывам клиент видит пропущенные снимки. 0 — снимок не с шага симуляции.
+  // Сбрасывается при перезапуске engine.
+  uint32                     tick = 15;
 }
 
 message BattleResponse {

@@ -48,6 +48,7 @@ message BattleMove {
   string              battle_id = 1;
   string              profile_id = 2;
   battle.BattleIntent intent = 4;
+  uint32              seq = 5;  // номер пакета от клиента (streaming.BattleMove.seq), 0 — не нумерован
 }
 
 message BattleLeave {

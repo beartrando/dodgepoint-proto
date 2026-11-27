@@ -15,6 +15,7 @@ message BattleRequest {
     common.ping.Ping ping = 4;
     BattleLeave      leave = 5;
     BattleJoinBot    connect_bot = 6;
+    ClientTelemetry  telemetry = 7;
   }
   string traceparent = 8;
 }
@@ -24,6 +25,7 @@ message BattleResponse {
     battle.BattleObject      battle = 1;
     common.empty.Empty       ping = 2;
     common.error.ErrorObject error = 3;
+    common.ping.Ping         pong = 4;  // ответ на ping клиента: тот же timestamp, по нему клиент считает RTT
   }
   string traceparent = 5;
 }
@@ -52,4 +54,27 @@ message BattleMove {
 
   string              battle_id = 1;
   battle.BattleIntent intent = 3;
+  // Номер пакета в рамках соединения: 1, 2, 3, ... По разрывам последовательности
+  // сервисы считают потери. 0 — клиент пакеты не нумерует.
+  uint32              seq = 4;
+}
+
+// Сетевая телеметрия клиента за период (несколько секунд). Клиент копит
+// измерения локально и отправляет их одним пакетом; streaming публикует их
+// как метрики клиента. Сырые выборки задержек — чтобы на сервере строить
+// гистограммы, счётчики — приращения за период.
+message ClientTelemetry {
+  string         platform = 1;              // android | ios | web | linux | macos | windows
+  string         app_version = 2;
+  uint32         period_ms = 3;             // длительность периода
+  repeated float rtt_ms = 4;                // RTT ping → pong
+  repeated float snapshot_interval_ms = 5;  // интервалы между снимками идущей битвы
+  uint32         pings_sent = 6;
+  uint32         pongs_received = 7;
+  uint32         snapshots_received = 8;
+  uint32         snapshots_missed = 9;      // пропущенные тики (разрывы в BattleObject.tick)
+  uint32         snapshots_stale = 10;      // снимки с тиком не новее уже полученного
+  uint32         moves_sent = 11;
+  uint32         moves_dropped = 12;        // не отправлены: нет соединения
+  uint32         connections_lost = 13;
 }
