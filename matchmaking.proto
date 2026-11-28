@@ -3,12 +3,34 @@ syntax = "proto3";
 package matchmaking;
 
 import "battle.proto";
+import "common/empty.proto";
 
 service Matchmaking {
   rpc Init (BattleInitRequest) returns (battle.BattleResponse);
+  // Игрок ушёл из очереди (закрыл соединение, не дождавшись старта):
+  // он убирается из набирающейся битвы, опустевшая битва отменяется.
+  // Для идущих битв ничего не делает — выход из них решает engine.
+  rpc Leave (BattleLeaveRequest) returns (common.empty.Empty);
+  // Heartbeat очереди: игроки, которые ждут на связи. Набирающиеся битвы
+  // без heartbeat дольше срока жизни очереди считаются брошенными.
+  rpc Touch (BattleTouchRequest) returns (common.empty.Empty);
 }
 
 message BattleInitRequest {
   string battle_id = 1;
   string profile_id = 2;
+}
+
+message BattleLeaveRequest {
+  string battle_id = 1;
+  string profile_id = 2;
+}
+
+message BattlePresence {
+  string battle_id = 1;
+  string profile_id = 2;
+}
+
+message BattleTouchRequest {
+  repeated BattlePresence presences = 1;
 }
