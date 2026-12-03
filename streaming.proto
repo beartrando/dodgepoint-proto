@@ -7,14 +7,17 @@ import "common/error.proto";
 import "common/ping.proto";
 import "battle.proto";
 
+// Вход в битву (initBattle) и вызов бота идут через gateway по HTTP.
+// К streaming клиент подключается, когда битва уже в engine.
 message BattleRequest {
+  reserved 1, 6;
+  reserved "init", "connect_bot";
+
   oneof input {
-    BattleInit       init = 1;
-    BattleStart      start = 2;
+    BattleStart      start = 2;  // подключиться к битве: engine начинает показывать игрока
     BattleMove       move = 3;
     common.ping.Ping ping = 4;
     BattleLeave      leave = 5;
-    BattleJoinBot    connect_bot = 6;
     ClientTelemetry  telemetry = 7;
   }
   string traceparent = 8;
@@ -26,6 +29,7 @@ message BattleResponse {
     common.empty.Empty       ping = 2;
     common.error.ErrorObject error = 3;
     common.ping.Ping         pong = 4;  // ответ на ping клиента: тот же timestamp, по нему клиент считает RTT
+    BattleStartResult        start = 6; // ответ на start
   }
   string traceparent = 5;
 }
@@ -34,15 +38,13 @@ message BattleStart {
   string battle_id = 1;
 }
 
-message BattleInit {
+// accepted = false — engine игрока ещё не принял: повторить start через секунду.
+message BattleStartResult {
   string battle_id = 1;
+  bool   accepted = 2;
 }
 
 message BattleLeave {
-  string battle_id = 1;
-}
-
-message BattleJoinBot {
   string battle_id = 1;
 }
 

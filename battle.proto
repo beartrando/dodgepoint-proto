@@ -6,9 +6,15 @@ import "google/protobuf/timestamp.proto";
 import "common/error.proto";
 
 service Battle {
+  // Снимок битвы (BattleObject) из истории: статус и участники.
   rpc Get (BattleIdRequest) returns (BattlesResponse);
   rpc GetMany (BattleIdsRequest) returns (BattlesResponse);
   rpc Leave (BattleLeaveRequest) returns (BattleResponse);
+  // Свойства битвы (BattleProperties). Пусто — битва сервису battle неизвестна.
+  rpc GetProperties (BattleIdRequest) returns (BattlePropertiesResponse);
+  // Свойства идущей битвы, в которой игрок сейчас активен (для initBattle).
+  // battle_id — искать только в этой битве. Пусто — такой битвы нет.
+  rpc FindActiveProperties (BattleFindActiveRequest) returns (BattlePropertiesResponse);
 }
 
 message BattleIdRequest {
@@ -22,6 +28,11 @@ message BattleIdsRequest {
 message BattleLeaveRequest {
   string battle_id = 1;
   string profile_id = 2;
+}
+
+message BattleFindActiveRequest {
+  string profile_id = 1;
+  string battle_id = 2;
 }
 
 enum BattleStatus {
@@ -113,19 +124,33 @@ message BattlePickup {
   double     radius = 4;    // хитбокс
 }
 
-// Полное состояние битвы и арены.
+// Свойства битвы — менее динамичные данные. Рождаются в matchmaking
+// (Kafka matchmaking.matched), дальше engine раз в секунду публикует их
+// в engine.battle_properties; хранит battle, клиент получает через gateway.
+message BattleProperties {
+  string                    id = 1;
+  BattleStatus              status = 2;
+  repeated string           player_ids = 3;   // все, кто входил в битву
+  repeated string           bot_ids = 4;      // боты битвы (заполняется в DODGEPOINT-10)
+  BattleMap                 map = 5;          // пусто, пока битва не в engine
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp finished_at = 7;  // пусто — битва не завершена
+}
+
+message BattlePropertiesResponse {
+  oneof output {
+    BattleProperties         properties = 1;
+    common.error.ErrorObject error = 2;
+  }
+}
+
+// Состояние арены — результат работы engine, клиент получает через streaming.
 message BattleObject {
-  reserved 2, 3, 7;
-  reserved "board", "last_move_at";
+  reserved 2, 3, 4, 6, 7, 8, 9, 10, 11;
+  reserved "board", "last_move_at", "player_ids", "winner_id", "created_at", "updated_at", "finished_at", "map";
 
   string                     id = 1;
-  repeated string            player_ids = 4;    // состав участников, определяет matchmaking
   BattleStatus               status = 5;
-  string                     winner_id = 6;
-  google.protobuf.Timestamp  created_at = 8;
-  google.protobuf.Timestamp  updated_at = 9;
-  google.protobuf.Timestamp  finished_at = 10;
-  BattleMap                  map = 11;
   repeated BattleParticipant participants = 12;
   repeated BattleProjectile  projectiles = 13;
   repeated BattlePickup      pickups = 14;

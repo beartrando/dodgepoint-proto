@@ -6,14 +6,14 @@ import "battle.proto";
 import "common/empty.proto";
 
 service Matchmaking {
-  rpc Init (BattleInitRequest) returns (battle.BattleResponse);
-  // Игрок ушёл из очереди (закрыл соединение, не дождавшись старта):
-  // он убирается из набирающейся битвы, опустевшая битва отменяется.
-  // Для идущих битв ничего не делает — выход из них решает engine.
+  // Вход в битву (initBattle): игрок попадает в неполную битву или в новую.
+  // Повторный вызов возвращает битву, где игрок уже активен, — пока битва
+  // набирается, он служит heartbeat очереди.
+  rpc Init (BattleInitRequest) returns (battle.BattlePropertiesResponse);
+  // Игрок ушёл из очереди, не дождавшись старта: он убирается из набирающейся
+  // битвы, опустевшая битва отменяется. Для идущих битв ничего не делает —
+  // выход из них решает engine.
   rpc Leave (BattleLeaveRequest) returns (common.empty.Empty);
-  // Heartbeat очереди: игроки, которые ждут на связи. Набирающиеся битвы
-  // без heartbeat дольше срока жизни очереди считаются брошенными.
-  rpc Touch (BattleTouchRequest) returns (common.empty.Empty);
 }
 
 message BattleInitRequest {
@@ -26,11 +26,10 @@ message BattleLeaveRequest {
   string profile_id = 2;
 }
 
-message BattlePresence {
-  string battle_id = 1;
-  string profile_id = 2;
-}
-
-message BattleTouchRequest {
-  repeated BattlePresence presences = 1;
+// Сообщение Kafka matchmaking.matched: битва ушла в engine (старт) или в неё
+// добавлен игрок (добор). engine создаёт битву, если её ещё нет, и принимает
+// joined_player_ids; на поле игрок появляется после своего BattleStart.
+message BattleMatched {
+  battle.BattleProperties battle = 1;
+  repeated string         joined_player_ids = 2;
 }

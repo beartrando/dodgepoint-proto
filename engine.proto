@@ -7,20 +7,16 @@ import "common/error.proto";
 import "common/ping.proto";
 import "battle.proto";
 
+// Битвы и новых участников engine получает из Kafka matchmaking.matched.
 service Engine {
   rpc BattleChannel (stream BattleRequest) returns (stream BattleResponse);
-  // Добавить участника в идущую битву. Вызывает orchestration по запросу matchmaking.
-  rpc Join (BattleJoinRequest) returns (battle.BattleResponse);
-}
-
-message BattleJoinRequest {
-  string battle_id = 1;
-  string profile_id = 2;
 }
 
 message BattleRequest {
+  reserved 1;
+  reserved "create";
+
   oneof input {
-    battle.BattleObject create = 1;
     BattleStart         start = 2;
     BattleMove          move = 3;
     BattleLeave         leave = 4;
@@ -35,6 +31,7 @@ message BattleResponse {
     battle.BattleObject      battle = 1;
     common.empty.Empty       ping = 2;
     common.error.ErrorObject error = 3;
+    BattleStartResult        start = 4;  // ответ на start — только в stream, откуда он пришёл
   }
   string traceparent = 5;
 }
@@ -61,7 +58,17 @@ message BattleDisconnect {
   string profile_id = 2;
 }
 
+// Игрок подключился к битве (streaming). Участник, принятый из matchmaking,
+// появляется на поле только после start.
 message BattleStart {
   string battle_id = 1;
   string profile_id = 2;
+}
+
+// accepted = false — engine игрока в битве не знает (ещё не принял из
+// matchmaking или битвы нет): клиент повторяет start позже.
+message BattleStartResult {
+  string battle_id = 1;
+  string profile_id = 2;
+  bool   accepted = 3;
 }
