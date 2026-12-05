@@ -54,6 +54,13 @@ enum ParticipantState {
   PARTICIPANT_LEFT = 3;        // вышел сам
 }
 
+// Тип участника. Сообщает сам клиент при входе в битву (initBattle); признаку
+// доверяем. Человек ничего не передаёт (UNSPECIFIED).
+enum ParticipantType {
+  PARTICIPANT_TYPE_UNSPECIFIED = 0;
+  PARTICIPANT_TYPE_BOT = 1;
+}
+
 // Вид оружия.
 enum WeaponKind {
   WEAPON_KIND_UNKNOWN = 0;
@@ -131,10 +138,13 @@ message BattleProperties {
   string                    id = 1;
   BattleStatus              status = 2;
   repeated string           player_ids = 3;   // все, кто входил в битву
-  repeated string           bot_ids = 4;      // боты битвы (заполняется в DODGEPOINT-10)
+  repeated string           bot_ids = 4;      // все боты, когда-либо входившие в битву
   BattleMap                 map = 5;          // пусто, пока битва не в engine
   google.protobuf.Timestamp created_at = 6;
   google.protobuf.Timestamp finished_at = 7;  // пусто — битва не завершена
+  // Кто сейчас в битве: принятые (в том числе ещё не подключившиеся) и
+  // подключившиеся, без вышедших и выбывших.
+  repeated string           active_player_ids = 8;
 }
 
 message BattlePropertiesResponse {

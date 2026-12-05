@@ -17,8 +17,9 @@ service Matchmaking {
 }
 
 message BattleInitRequest {
-  string battle_id = 1;
-  string profile_id = 2;
+  string                 battle_id = 1;
+  string                 profile_id = 2;
+  battle.ParticipantType type = 3;  // бот сообщает о себе сам
 }
 
 message BattleLeaveRequest {
