@@ -77,7 +77,8 @@ enum PickupKind {
 enum TargetSwitch {
   TARGET_SWITCH_NONE = 0;
   TARGET_SWITCH_NEXT = 1;  // следующая, более дальняя цель
-  TARGET_SWITCH_PREV = 2;  // предыдущая, более близкая цель
+  TARGET_SWITCH_PREV = 2;  // предыдущая, более близкая цель (устарело: шлют только старые версии фронта)
+  TARGET_SWITCH_NEAREST = 3;  // ближайшая цель (уже выбрана — без изменений)
 }
 
 // 2D-вектор в координатах арены (начало — левый верхний угол, Y вниз).
@@ -150,6 +151,18 @@ message BattleProperties {
   // Кто сейчас в битве: принятые (в том числе ещё не подключившиеся) и
   // подключившиеся, без вышедших и выбывших.
   repeated string           active_player_ids = 8;
+  // Рейтинг битвы (DODGEPOINT-19): строка на каждого участника, который сейчас
+  // в бою (подключился, не вышел, не выбыл). Вышел или выбыл — строка пропадает,
+  // вернулся — с нулями. После завершения — последний рейтинг.
+  repeated BattleRatingRow  rating = 9;
+}
+
+// Строка рейтинга битвы: счётчики участника за сессию в битве.
+message BattleRatingRow {
+  string profile_id = 1;
+  uint32 hits_dealt = 2;    // исходящие попадания
+  uint32 hits_taken = 3;    // входящие попадания
+  uint32 eliminations = 4;  // сколько участников выбил
 }
 
 message BattlePropertiesResponse {
