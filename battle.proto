@@ -76,18 +76,51 @@ enum WeaponKind {
   WEAPON_BASIC = 1;
 }
 
-// Вид бонуса.
+// Вид предмета на арене.
 enum PickupKind {
+  reserved 1;
+  reserved "PICKUP_EXTRA_LIFE";  // заменён сердцем из лутбокса (DODGEPOINT-37)
+
   PICKUP_KIND_UNKNOWN = 0;
-  PICKUP_EXTRA_LIFE = 1;  // +1 жизнь
+  // Лутбокс (DODGEPOINT-37): видна только редкость; бонус внутри выпадает
+  // случайно в момент подбора и сразу действует.
+  PICKUP_LOOTBOX = 2;
 }
 
-// Смена цели в управляющем намерении.
-enum TargetSwitch {
-  TARGET_SWITCH_NONE = 0;
-  TARGET_SWITCH_NEXT = 1;  // следующая, более дальняя цель
-  TARGET_SWITCH_PREV = 2;  // предыдущая, более близкая цель (устарело: шлют только старые версии фронта)
-  TARGET_SWITCH_NEAREST = 3;  // ближайшая цель (уже выбрана — без изменений)
+// Бонус из лутбокса (DODGEPOINT-37). Сила и длительность зависят от редкости.
+enum BonusKind {
+  BONUS_KIND_UNKNOWN = 0;
+  BONUS_HEART = 1;      // сразу: + жизни, не выше максимума
+  BONUS_SPEED = 2;      // молния: скорость движения ×
+  BONUS_CHARGE = 3;     // энергия: заряд обеих способностей быстрее ×
+  BONUS_FIRE_RATE = 4;  // пуля: интервал автоогня короче (÷)
+  BONUS_SHIELD = 5;     // щит: поглощает попадания (charges)
+  BONUS_MULTISHOT = 6;  // мультивыстрел: автоогонь выпускает несколько снарядов веером
+  BONUS_BLAST = 7;      // взрыв: радиус поражения снарядов ×
+  BONUS_MAGNET = 8;     // магнит: притягивает лутбоксы в радиусе
+}
+
+enum Rarity {
+  RARITY_UNKNOWN = 0;
+  RARITY_COMMON = 1;
+  RARITY_RARE = 2;
+  RARITY_EPIC = 3;
+}
+
+// Способность (DODGEPOINT-37): действие участника, которое срабатывает само,
+// когда шкала заряда его слота доходит до 100%. Сейчас — выстрелы; набор
+// способностей и их раскладку по слотам задаёт engine.
+enum AbilityKind {
+  ABILITY_KIND_UNKNOWN = 0;
+  ABILITY_SHOT = 1;    // дополнительный выстрел по цели
+  ABILITY_VOLLEY = 2;  // веер снарядов в сторону цели
+}
+
+// Слот способности — направление правого стика, которое его заряжает.
+enum AbilitySlot {
+  ABILITY_SLOT_UNKNOWN = 0;
+  ABILITY_SLOT_UP = 1;
+  ABILITY_SLOT_DOWN = 2;
 }
 
 // 2D-вектор в координатах арены (начало — левый верхний угол, Y вниз).
@@ -104,11 +137,31 @@ message BattleMap {
 
 // Управляющее намерение участника. Передаёт намерение, а не результат:
 // результат рассчитывает engine. Срок действия задаётся сервером.
+// Цель engine выбирает сам — ближайший противник (DODGEPOINT-37).
 message BattleIntent {
-  Vec2         move = 1;           // направление движения, длина <= 1
-  Vec2         aim = 2;            // x: боковое смещение выстрела [-1..1], y: ускорение снаряда [-1..1]
-  TargetSwitch switch_target = 3;
-  bool         fire = 4;           // дополнительный выстрел
+  reserved 3, 4;
+  reserved "switch_target", "fire";
+
+  Vec2 move = 1;  // направление движения (левый стик), длина <= 1
+  // Правый стик. x [-1..1]: поворот всех выстрелов относительно направления на
+  // цель, ±1 — максимальный угол (45°), + — вправо, если смотреть на цель.
+  // y [-1..1]: заряд способностей, > 0 — слот UP, < 0 — слот DOWN; |y| — сила.
+  Vec2 aim = 2;
+}
+
+// Заряд способности в слоте: 0..1, на 1 способность срабатывает и заряд — в 0.
+message BattleAbility {
+  AbilitySlot slot = 1;
+  AbilityKind kind = 2;
+  float       charge = 3;
+}
+
+// Действующий бонус участника.
+message BattleEffect {
+  BonusKind                 kind = 1;
+  Rarity                    rarity = 2;
+  google.protobuf.Timestamp until = 3;   // когда закончится
+  uint32                    charges = 4; // щит: сколько попаданий ещё поглотит
 }
 
 message BattleParticipant {
@@ -128,6 +181,8 @@ message BattleParticipant {
   // Последний принятый, а не максимальный: после переподключения клиента может уменьшиться.
   // 0 — пакетов не было. Каждый клиент читает своё поле у своего участника.
   uint32                    last_intent_seq = 12;
+  repeated BattleAbility    abilities = 13;      // DODGEPOINT-37
+  repeated BattleEffect     effects = 14;        // действующие бонусы
 }
 
 message BattleProjectile {
@@ -144,6 +199,8 @@ message BattlePickup {
   PickupKind kind = 2;
   Vec2       position = 3;
   double     radius = 4;    // хитбокс
+  Rarity     rarity = 5;    // лутбокс: редкость бонуса внутри
+  Vec2       velocity = 6;  // ед/с: магнит тянет к участнику; иначе 0
 }
 
 // Свойства битвы — менее динамичные данные. Рождаются в matchmaking
