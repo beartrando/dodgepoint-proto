@@ -35,6 +35,15 @@ message BattleFindActiveRequest {
   string battle_id = 2;
 }
 
+// Статус битвы. Источник истины — сервис battle (DODGEPOINT-35): его статус
+// отдают getProperties, findActiveProperties и initBattle (orchestration
+// подменяет статус из matchmaking статусом battle, если battle битву уже знает).
+//   CREATED   — очередь matchmaking: битва формируется, игроков не хватает;
+//   MATCHED   — matchmaking сформировал битву, engine её ещё не принял;
+//   READY     — зарезервирован (сейчас не выставляется);
+//   STARTED   — битва идёт в engine (в том числе при доборе игроков);
+//   FINISHED  — завершена; CANCELLED — отменена; TIMEOUT — engine перестал
+//               сообщать о битве (battle пометил по таймауту).
 enum BattleStatus {
   UNKNOWN = 0;
   CREATED = 1;
