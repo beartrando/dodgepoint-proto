@@ -82,4 +82,44 @@ message ClientTelemetry {
   uint32         moves_sent = 11;
   uint32         moves_dropped = 12;        // не отправлены: нет соединения
   uint32         connections_lost = 13;
+
+  // --- DODGEPOINT-32: что видит игрок ---
+  // Рендер (Flutter FrameTiming), мс; кадр «janky» — дольше бюджета экрана
+  // (1000 / refresh_rate_hz), «long» — дольше 50 мс.
+  repeated float frame_build_ms = 14;
+  repeated float frame_raster_ms = 15;
+  uint32         frames = 16;
+  uint32         frames_janky = 17;
+  uint32         frames_long = 18;
+  float          refresh_rate_hz = 19;
+  // Сглаживание: на сколько прыгнул участник при применении нового снимка,
+  // игровые единицы (видимая область — 800 ед по короткой стороне экрана).
+  // Свой участник отдельно — от него зависит камера. snaps — прыжки больше
+  // порога сглаживания (показаны сразу, без гашения).
+  repeated float correction_self = 20;
+  repeated float correction_others = 21;
+  uint32         correction_snaps = 22;
+  // На сколько мс отрисовка своего участника ушла от последнего снимка
+  // (отрицательное — назад); clamped — упёрлась в предел дорисовки.
+  repeated float extrapolation_ms = 23;
+  uint32         extrapolation_clamped = 24;
+  // Часы воспроизведения: насколько снимок пришёл позже ожидаемого, мс
+  // (отрицательное — раньше), и сколько раз часы сброшены.
+  repeated float clock_lateness_ms = 25;
+  uint32         clock_resets = 26;
+  // Ввод: касание → пакет отправлен; пакет отправлен → engine подтвердил его
+  // в снимке (last_intent_seq), мс.
+  repeated float input_latency_ms = 27;
+  repeated float move_ack_ms = 28;
+  // Контекст.
+  string         network = 29;          // wifi | cellular | ethernet | vpn | none | other | unknown
+  uint32         network_changes = 30;
+  string         device_model = 31;     // в логи, не в метки
+  uint32         cpu_cores = 32;        // 0 — неизвестно
+  uint32         background_ms = 33;    // сколько из периода приложение было в фоне
+  uint32         battle_humans = 34;    // активные участники битвы на конец периода
+  uint32         battle_bots = 35;
+  string         battle_id = 36;        // битва периода — для сверки с логами сервера
+  uint32         tick_from = 37;        // диапазон BattleObject.tick за период
+  uint32         tick_to = 38;
 }
