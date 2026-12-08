@@ -82,8 +82,7 @@ enum PickupKind {
   reserved "PICKUP_EXTRA_LIFE";  // заменён сердцем из лутбокса (DODGEPOINT-37)
 
   PICKUP_KIND_UNKNOWN = 0;
-  // Лутбокс (DODGEPOINT-37): видна только редкость; бонус внутри выпадает
-  // случайно в момент подбора и сразу действует.
+  // Лутбокс: бонус или оружие (BattlePickup.bonus / weapon), видно до подбора.
   PICKUP_LOOTBOX = 2;
 }
 
@@ -98,6 +97,8 @@ enum BonusKind {
   BONUS_MULTISHOT = 6;  // мультивыстрел: автоогонь выпускает несколько снарядов веером
   BONUS_BLAST = 7;      // взрыв: радиус поражения снарядов ×
   BONUS_MAGNET = 8;     // магнит: притягивает лутбоксы в радиусе
+  BONUS_ARENA_GROW = 9;    // арена шире: стена отодвигается сразу для всех (DODGEPOINT-39)
+  BONUS_ARENA_SHRINK = 10; // арена уже: стена придвигается сразу для всех (DODGEPOINT-39)
 }
 
 enum Rarity {
@@ -108,12 +109,42 @@ enum Rarity {
 }
 
 // Способность (DODGEPOINT-37): действие участника, которое срабатывает само,
-// когда шкала заряда его слота доходит до 100%. Сейчас — выстрелы; набор
-// способностей и их раскладку по слотам задаёт engine.
+// когда шкала заряда его слота доходит до 100%. Набор способностей задаёт engine.
 enum AbilityKind {
+  reserved 1, 2;
+  reserved "ABILITY_SHOT", "ABILITY_VOLLEY";  // стали оружием слота (DODGEPOINT-38)
+
   ABILITY_KIND_UNKNOWN = 0;
-  ABILITY_SHOT = 1;    // дополнительный выстрел по цели
-  ABILITY_VOLLEY = 2;  // веер снарядов в сторону цели
+  ABILITY_WEAPON = 3;  // выстрел оружием слота (BattleAbility.weapon)
+}
+
+// Паттерн стрельбы оружия (DODGEPOINT-38). Направление «вперёд» — на цель,
+// повёрнутое правым стиком (BattleIntent.aim.x).
+enum WeaponPattern {
+  WEAPON_PATTERN_UNKNOWN = 0;
+  PATTERN_SINGLE = 1;        // один снаряд
+  PATTERN_SPREAD = 2;        // веер из пяти
+  PATTERN_TRIPLE = 3;        // три с небольшим разносом
+  PATTERN_RING = 4;          // круговой залп
+  PATTERN_LASER = 5;         // непрерывный луч (BattleObject.beams)
+  PATTERN_ROCKET_SALVO = 6;  // веер самонаводящихся
+  PATTERN_DOUBLE = 7;        // два параллельных
+  PATTERN_CROSS = 8;         // вперёд, назад, влево, вправо
+  PATTERN_SPIRAL = 9;        // разлетаются по спирали
+  PATTERN_WAVE = 10;         // летят волной
+}
+
+// Роль оружия: основное — автоогонь, второстепенное — слоты UP/DOWN.
+enum WeaponRole {
+  WEAPON_ROLE_UNKNOWN = 0;
+  WEAPON_PRIMARY = 1;
+  WEAPON_SECONDARY = 2;
+}
+
+// Оружие: паттерн и редкость (редкость — радиус поражения, ширина луча).
+message BattleWeapon {
+  WeaponPattern pattern = 1;
+  Rarity        rarity = 2;
 }
 
 // Слот способности — направление правого стика, которое его заряжает.
@@ -147,13 +178,18 @@ message BattleIntent {
   // цель, ±1 — максимальный угол (45°), + — вправо, если смотреть на цель.
   // y [-1..1]: заряд способностей, > 0 — слот UP, < 0 — слот DOWN; |y| — сила.
   Vec2 aim = 2;
+  // Тап по правому стику (DODGEPOINT-38): взять оружие из лутбокса, которого
+  // участник касается (или коснётся в ближайшие доли секунды). Клиент ставит
+  // в одном пакете — повторы того же намерения без тапа идут с false.
+  bool pick = 5;
 }
 
 // Заряд способности в слоте: 0..1, на 1 способность срабатывает и заряд — в 0.
 message BattleAbility {
-  AbilitySlot slot = 1;
-  AbilityKind kind = 2;
-  float       charge = 3;
+  AbilitySlot  slot = 1;
+  AbilityKind  kind = 2;
+  float        charge = 3;
+  BattleWeapon weapon = 4;  // ABILITY_WEAPON: оружие слота
 }
 
 // Действующий бонус участника.
@@ -183,6 +219,7 @@ message BattleParticipant {
   uint32                    last_intent_seq = 12;
   repeated BattleAbility    abilities = 13;      // DODGEPOINT-37
   repeated BattleEffect     effects = 14;        // действующие бонусы
+  BattleWeapon              primary = 15;        // основное оружие (автоогонь), DODGEPOINT-38
 }
 
 message BattleProjectile {
@@ -192,6 +229,18 @@ message BattleProjectile {
   Vec2       position = 4;
   Vec2       velocity = 5;  // вектор движения, ед/с
   double     radius = 6;    // хитбокс
+  WeaponPattern pattern = 7;  // каким паттерном выпущен (вид снаряда)
+}
+
+// Луч лазера (DODGEPOINT-38): отрезок from → to шириной width, идёт от
+// стрелка и поворачивается за прицелом, пока не закончится.
+message BattleBeam {
+  string                    id = 1;
+  string                    owner_id = 2;
+  Vec2                      from = 3;
+  Vec2                      to = 4;
+  double                    width = 5;
+  google.protobuf.Timestamp until = 6;
 }
 
 message BattlePickup {
@@ -199,8 +248,13 @@ message BattlePickup {
   PickupKind kind = 2;
   Vec2       position = 3;
   double     radius = 4;    // хитбокс
-  Rarity     rarity = 5;    // лутбокс: редкость бонуса внутри
+  Rarity     rarity = 5;    // лутбокс: редкость содержимого
   Vec2       velocity = 6;  // ед/с: магнит тянет к участнику; иначе 0
+  // Содержимое видно до подбора (DODGEPOINT-38): либо бонус (подбирается сам),
+  // либо оружие с ролью (подбирается тапом, BattleIntent.pick).
+  BonusKind     bonus = 7;
+  WeaponPattern weapon = 8;
+  WeaponRole    role = 9;
 }
 
 // Свойства битвы — менее динамичные данные. Рождаются в matchmaking
@@ -261,6 +315,7 @@ message BattleObject {
   // боя. Центр — середина карты (BattleProperties.map). 0 — неизвестен (снимок
   // старого engine): клиент берёт полный круг, вписанный в карту.
   double                     arena_radius = 17;
+  repeated BattleBeam        beams = 18;  // лучи лазеров (DODGEPOINT-38)
 }
 
 message BattleResponse {
