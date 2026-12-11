@@ -44,6 +44,10 @@ message RefreshTokensRequest {
 
 message AnonymousSignInRequest {
   string device_id = 1;
+  // Прежний ID устройства (старые клиенты Android слали номер прошивки).
+  // Если device_id ещё не известен, новое устройство привязывается к владельцу
+  // legacy_device_id — игрок остаётся в своём аккаунте. Пусто — переноса нет.
+  string legacy_device_id = 2;
 }
 
 message SessionResponse {
