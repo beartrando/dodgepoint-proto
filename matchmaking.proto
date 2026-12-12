@@ -10,9 +10,10 @@ service Matchmaking {
   // Повторный вызов возвращает битву, где игрок уже активен, — пока битва
   // набирается, он служит heartbeat очереди.
   rpc Init (BattleInitRequest) returns (battle.BattlePropertiesResponse);
-  // Игрок ушёл из очереди, не дождавшись старта: он убирается из набирающейся
-  // битвы, опустевшая битва отменяется. Для идущих битв ничего не делает —
-  // выход из них решает engine.
+  // Явный выход игрока из битвы (TASK-19) — единственный путь выхода клиента:
+  // из набирающейся битвы игрок убирается (опустевшая битва отменяется), из
+  // сформированной или идущей — убирается и выход уходит в engine
+  // (matchmaking.matched с left_player_ids). Повтор ничего не меняет.
   rpc Leave (BattleLeaveRequest) returns (common.empty.Empty);
 }
 
@@ -20,6 +21,13 @@ message BattleInitRequest {
   string                 battle_id = 1;
   string                 profile_id = 2;
   battle.ParticipantType type = 3;  // бот сообщает о себе сам
+  // Вернуться в битву battle_id после своего явного выхода (TASK-19). Без флага
+  // Init с battle_id вышедшего игрока отклоняется (NOT_FOUND): так запоздавший
+  // опрос-heartbeat не возвращает его в битву.
+  bool                   rejoin = 4;
+  // Кнопка «без ботов» (TASK-21): всегда новая битва, в которую боты не заходят.
+  // Люди через обычный Init в неё попадают.
+  bool                   no_bots = 5;
 }
 
 message BattleLeaveRequest {
@@ -33,4 +41,7 @@ message BattleLeaveRequest {
 message BattleMatched {
   battle.BattleProperties battle = 1;
   repeated string         joined_player_ids = 2;
+  // Явно вышедшие игроки (TASK-19): engine выводит их из битвы, в том числе
+  // принятых, но ещё не подключившихся. Порядок с приёмом сохраняется — одно сообщение, один топик.
+  repeated string         left_player_ids = 3;
 }
