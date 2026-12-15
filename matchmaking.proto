@@ -31,6 +31,8 @@ message BattleInitRequest {
   // Кнопка «тренировка» (TASK-2): всегда новая личная битва — игрок и боты, которые
   // не стреляют. Подбор её не видит, другие люди в неё не входят. Важнее no_bots.
   bool                   training = 6;
+  // Игра клиента (TASK-60): игрок попадает только в битвы своей игры.
+  battle.Game            game = 7;
 }
 
 message BattleLeaveRequest {
@@ -49,4 +51,6 @@ message BattleMatched {
   repeated string         left_player_ids = 3;
   // Тренировочная битва (TASK-2): боты двигаются, но не стреляют.
   bool                    training = 4;
+  // Игра битвы (TASK-60): в Spin Sword Arena engine даёт только мечи.
+  battle.Game             game = 5;
 }

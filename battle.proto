@@ -15,6 +15,13 @@ service Battle {
   // Свойства идущей битвы, в которой игрок сейчас активен (для initBattle).
   // battle_id — искать только в этой битве. Пусто — такой битвы нет.
   rpc FindActiveProperties (BattleFindActiveRequest) returns (BattlePropertiesResponse);
+  // История боёв игрока (TASK-59): новые сначала, без тренировок; страницы — по
+  // BattleHistory.next_before.
+  rpc History (BattleHistoryRequest) returns (BattleHistoryResponse);
+  // Участники боя со счётчиками и причиной выхода (TASK-59).
+  rpc Details (BattleIdRequest) returns (BattleDetailsResponse);
+  // Статистика игрока по всем боям, без тренировок (TASK-59).
+  rpc Stats (BattleStatsRequest) returns (BattleStatsResponse);
 }
 
 message BattleIdRequest {
@@ -33,6 +40,91 @@ message BattleLeaveRequest {
 message BattleFindActiveRequest {
   string profile_id = 1;
   string battle_id = 2;
+  Game   game = 3;  // битва другой игры не находится (TASK-60)
+}
+
+// Игра клиента (TASK-60): один сервер, разные клиенты. Битвы разных игр
+// не смешиваются, история и статистика ведутся по играм.
+enum Game {
+  GAME_DODGEPOINT = 0;
+  GAME_SPIN_SWORD = 1;  // Spin Sword Arena: только вращающиеся мечи
+}
+
+message BattleHistoryRequest {
+  string                    profile_id = 1;
+  uint32                    limit = 2;   // 0 — по умолчанию (20)
+  google.protobuf.Timestamp before = 3;  // next_before прошлой страницы; пусто — с самых новых
+  Game                      game = 4;    // бои только этой игры (TASK-60)
+}
+
+// Бой в истории игрока (TASK-59).
+message BattleHistoryItem {
+  string                    battle_id = 1;
+  google.protobuf.Timestamp started_at = 2;     // первый вход игрока
+  uint32                    duration_seconds = 3; // время игрока в бою (сумма входов)
+  uint32                    participants = 4;   // сколько участников было
+  ParticipantExitReason     exit_reason = 5;    // как закончил; UNSPECIFIED — ещё в бою
+  uint32                    hits_dealt = 6;
+  uint32                    hits_taken = 7;
+  uint32                    eliminations = 8;
+}
+
+message BattleHistory {
+  repeated BattleHistoryItem items = 1;
+  google.protobuf.Timestamp  next_before = 2;  // для следующей страницы; пусто — это последняя
+}
+
+message BattleHistoryResponse {
+  oneof output {
+    BattleHistory            history = 1;
+    common.error.ErrorObject error = 2;
+  }
+}
+
+// Участник в деталях боя (TASK-59). Боты не выделяются.
+message BattleDetailsParticipant {
+  string                profile_id = 1;
+  uint32                hits_dealt = 2;
+  uint32                hits_taken = 3;
+  uint32                eliminations = 4;
+  ParticipantExitReason exit_reason = 5;
+}
+
+message BattleDetails {
+  string                            battle_id = 1;
+  google.protobuf.Timestamp         started_at = 2;
+  google.protobuf.Timestamp         finished_at = 3;  // пусто — бой идёт
+  repeated BattleDetailsParticipant participants = 4;
+}
+
+message BattleDetailsResponse {
+  oneof output {
+    BattleDetails            details = 1;  // пусто — бой неизвестен
+    common.error.ErrorObject error = 2;
+  }
+}
+
+message BattleStatsRequest {
+  string profile_id = 1;
+  Game   game = 2;  // статистика только этой игры (TASK-60)
+}
+
+// Статистика игрока (TASK-59).
+message BattleStats {
+  uint32 battles = 1;
+  uint32 survived = 2;            // дожил до конца боя
+  uint32 eliminations = 3;
+  uint32 hits_dealt = 4;
+  uint32 hits_taken = 5;
+  uint32 best_eliminations = 6;   // лучший бой по выбиваниям
+  string best_battle_id = 7;
+}
+
+message BattleStatsResponse {
+  oneof output {
+    BattleStats              stats = 1;
+    common.error.ErrorObject error = 2;
+  }
 }
 
 // Статус битвы. Источник истины — сервис battle (DODGEPOINT-35): его статус
@@ -61,6 +153,17 @@ enum ParticipantState {
   PARTICIPANT_ACTIVE = 1;      // в бою
   PARTICIPANT_ELIMINATED = 2;  // выбыл, потеряв все жизни
   PARTICIPANT_LEFT = 3;        // вышел сам
+}
+
+// Почему участник не в бою (TASK-58): для истории входов в сервисе battle.
+enum ParticipantExitReason {
+  EXIT_REASON_UNSPECIFIED = 0;  // в бою
+  EXIT_ELIMINATED = 1;          // выбыл, потеряв все жизни
+  EXIT_LEFT = 2;                // вышел сам
+  EXIT_DISCONNECTED = 3;        // связь не вернулась за disconnect timeout
+  EXIT_IDLE = 4;                // не управлял дольше idle timeout
+  EXIT_NOT_STARTED = 5;         // принят, но не подключился за start timeout
+  EXIT_BATTLE_FINISHED = 6;     // бой закончился (завершён или отменён), участник был в бою
 }
 
 // Тип участника. Сообщает сам клиент при входе в битву (initBattle); признаку
@@ -99,6 +202,13 @@ enum BonusKind {
   BONUS_MAGNET = 8;     // магнит: притягивает лутбоксы в радиусе
   BONUS_ARENA_GROW = 9;    // арена шире: стена отодвигается сразу для всех (DODGEPOINT-39)
   BONUS_ARENA_SHRINK = 10; // арена уже: стена придвигается сразу для всех (DODGEPOINT-39)
+  BONUS_WEAPON_BOOST = 11; // усиление оружия (TASK-56): +1 сила — стрелку +1 урон снаряда, мечнику +1 меч
+}
+
+// Тип оружия (TASK-56). UNSPECIFIED — стрельба (совместимость со старыми клиентами).
+enum WeaponType {
+  WEAPON_TYPE_SHOOTING = 0;  // стрельба паттерном (pattern)
+  WEAPON_TYPE_SWORDS = 1;    // вращающиеся мечи; pattern не используется
 }
 
 enum Rarity {
@@ -147,6 +257,16 @@ enum WeaponRole {
 message BattleWeapon {
   WeaponPattern pattern = 1;
   Rarity        rarity = 2;
+  WeaponType    type = 3;     // TASK-56
+}
+
+// Меч мечника (TASK-56): вращается вокруг владельца.
+message BattleSword {
+  Vec2   position = 1;    // центр меча в координатах арены
+  double radius = 2;      // хитбокс
+  double health = 3;      // 0..max_health; восстанавливается со временем
+  double max_health = 4;
+  double angle = 5;       // угол на орбите, радианы
 }
 
 // Устарело (TASK-61). Слот способности — направление правого стика, которое его заряжал.
@@ -230,6 +350,11 @@ message BattleParticipant {
   repeated BattleEffect     effects = 14;        // действующие бонусы
   BattleWeapon              primary = 15;        // основное оружие (автоогонь), DODGEPOINT-38
   Vec2                      fire_direction = 16; // направление стрельбы правым стиком (TASK-57); ноль — автоприцел
+  ParticipantExitReason     exit_reason = 17;    // почему не в бою (TASK-58); в бою — UNSPECIFIED
+  // Сила оружия (TASK-56): число собранных усилений. Стрелок — урон снаряда 1 + power;
+  // мечник — мечей 1 + power (сломанный меч уменьшает силу).
+  uint32                    power = 18;
+  repeated BattleSword      swords = 19;         // мечи мечника; у стрелка пусто
 }
 
 message BattleProjectile {
@@ -240,6 +365,7 @@ message BattleProjectile {
   Vec2       velocity = 5;  // вектор движения, ед/с
   double     radius = 6;    // хитбокс
   WeaponPattern pattern = 7;  // каким паттерном выпущен (вид снаряда)
+  uint32     damage = 8;    // урон (TASK-56): 1 + сила стрелка, после пробития меча — остаток
 }
 
 // Луч лазера (DODGEPOINT-38): отрезок from → to шириной width, идёт от
@@ -265,6 +391,7 @@ message BattlePickup {
   BonusKind     bonus = 7;
   WeaponPattern weapon = 8;
   WeaponRole    role = 9;
+  WeaponType    weapon_type = 10;  // оружие-мечи (TASK-56): weapon не используется
 }
 
 // Свойства битвы — менее динамичные данные. Рождаются в matchmaking
