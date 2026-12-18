@@ -6,15 +6,12 @@ import "google/protobuf/timestamp.proto";
 import "common/empty.proto";
 import "auth.proto";
 import "common/error.proto";
-import "common/response.proto";
 
 service Profile {
   rpc GetByUser (auth.UserIdRequest) returns (ProfileResponse);
   rpc Get (ProfileIdRequest) returns (ProfileResponse);
   rpc GetOrCreate (common.empty.Empty) returns (ProfileResponse);
   rpc Update (UpdateProfileRequest) returns (ProfileResponse);
-  // Удалить профиль пользователя из токена и его достижения (TASK-74.15).
-  rpc DeleteMe (common.empty.Empty) returns (common.response.SuccessResponse);
 }
 
 message ProfileIdRequest {
