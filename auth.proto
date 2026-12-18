@@ -13,6 +13,8 @@ service Auth {
   rpc AnonymousSignIn (AnonymousSignInRequest) returns (SessionResponse);
   rpc Get (UserIdRequest) returns (UserResponse);
   rpc UpdateEmail (UpdateEmailRequest) returns (UserResponse);
+  // Удалить пользователя из токена: сессии, устройства, сам пользователь (TASK-74.15).
+  rpc DeleteMe (common.empty.Empty) returns (common.response.SuccessResponse);
 }
 
 message UserObject {
