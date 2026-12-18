@@ -64,6 +64,7 @@ message BattleDisconnect {
 message BattleStart {
   string battle_id = 1;
   string profile_id = 2;
+  battle.ParticipantType type = 3;  // от клиента через streaming (TASK-84)
 }
 
 // accepted = false — engine игрока в битве не знает (ещё не принял из

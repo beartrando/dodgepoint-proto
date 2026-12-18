@@ -36,6 +36,7 @@ message BattleResponse {
 
 message BattleStart {
   string battle_id = 1;
+  battle.ParticipantType type = 2;  // бот сообщает о себе (TASK-84: is_bot в журнале отказов)
 }
 
 // accepted = false — engine игрока ещё не принял: повторить start через секунду.
